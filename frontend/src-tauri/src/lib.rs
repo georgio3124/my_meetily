@@ -49,6 +49,7 @@ pub mod onboarding;
 pub mod openai;
 pub mod anthropic;
 pub mod groq;
+pub mod recording_shortcut;
 pub mod openrouter;
 pub mod parakeet_engine;
 pub mod state;
@@ -573,6 +574,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(whisper_engine::parallel_commands::ParallelProcessorState::new())
         .manage(Arc::new(RwLock::new(
             None::<notifications::manager::NotificationManager<tauri::Wry>>,
@@ -730,6 +732,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            recording_shortcut::register_recording_shortcut,
             start_recording,
             stop_recording,
             is_recording,

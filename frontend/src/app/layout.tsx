@@ -242,7 +242,7 @@ export default function RootLayout({
                     <UpdateCheckProvider>
                       <SidebarProvider>
                         <TooltipProvider>
-                          <RecordingPostProcessingProvider>
+                          <RecordingPostProcessingProvider shortcutsEnabled={onboardingCompleted && !showOnboarding}>
                             <ImportDialogProvider onOpen={handleOpenImportDialog}>
                               {/* Download progress toast provider - listens for background downloads */}
                               <DownloadProgressToastProvider />

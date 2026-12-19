@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { useRecordingStop } from '@/hooks/useRecordingStop';
+import { useRecordingShortcut } from '@/hooks/useRecordingShortcut';
 
 /**
  * RecordingPostProcessingProvider
@@ -17,7 +18,13 @@ import { useRecordingStop } from '@/hooks/useRecordingStop';
  * and triggers the full post-processing flow (save to database, navigate, analytics)
  * regardless of which page the user is currently on.
  */
-export function RecordingPostProcessingProvider({ children }: { children: React.ReactNode }) {
+export function RecordingPostProcessingProvider({
+  children,
+  shortcutsEnabled = false,
+}: {
+  children: React.ReactNode;
+  shortcutsEnabled?: boolean;
+}) {
   // No-op functions since the global RecordingStateContext already handles state updates
   // These are only needed for the hook's local component state management
   const setIsRecording = () => { };
@@ -26,6 +33,8 @@ export function RecordingPostProcessingProvider({ children }: { children: React.
   const {
     handleRecordingStop,
   } = useRecordingStop(setIsRecording, setIsRecordingDisabled);
+
+  useRecordingShortcut(shortcutsEnabled, handleRecordingStop);
 
   useEffect(() => {
     let unlistenFn: (() => void) | undefined;

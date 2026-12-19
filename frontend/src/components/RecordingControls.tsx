@@ -405,7 +405,7 @@ export const RecordingControls: React.FC<RecordingControlsProps> = ({
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <p>Start recording</p>
+                        <p>Start recording (Ctrl + Alt + R)</p>
                       </TooltipContent>
                     </Tooltip>
                   ) : (
@@ -462,7 +462,7 @@ export const RecordingControls: React.FC<RecordingControlsProps> = ({
                           </button>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p>Stop recording</p>
+                          <p>Stop recording (Ctrl + Alt + R)</p>
                         </TooltipContent>
                       </Tooltip>
                     </>

@@ -43,7 +43,8 @@ interface TranscriptConfig {
 export function useRecordingStart(
   isRecording: boolean,
   setIsRecording: (value: boolean) => void,
-  showModal?: (name: 'modelSelector', message?: string) => void
+  showModal?: (name: 'modelSelector', message?: string) => void,
+  listenForExternalStarts = true
 ): UseRecordingStartReturn {
   const [isAutoStarting, setIsAutoStarting] = useState(false);
 
@@ -209,6 +210,7 @@ export function useRecordingStart(
 
   // Check for autoStartRecording flag and start recording automatically
   useEffect(() => {
+    if (!listenForExternalStarts) return;
     const checkAutoStartRecording = async () => {
       if (typeof window !== 'undefined') {
         const shouldAutoStart = sessionStorage.getItem('autoStartRecording');
@@ -291,6 +293,7 @@ export function useRecordingStart(
 
     checkAutoStartRecording();
   }, [
+    listenForExternalStarts,
     isRecording,
     isAutoStarting,
     selectedDevices,
@@ -307,6 +310,7 @@ export function useRecordingStart(
 
   // Listen for direct recording trigger from sidebar when already on home page
   useEffect(() => {
+    if (!listenForExternalStarts) return;
     const handleDirectStart = async () => {
       if (isRecording || isAutoStarting) {
         console.log('Recording already in progress, ignoring direct start event');
@@ -391,6 +395,7 @@ export function useRecordingStart(
       window.removeEventListener('start-recording-from-sidebar', handleDirectStart);
     };
   }, [
+    listenForExternalStarts,
     isRecording,
     isAutoStarting,
     selectedDevices,
