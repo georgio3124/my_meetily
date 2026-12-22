@@ -1,4 +1,4 @@
-# Local Windows Release build using the official GitHub compiler settings.
+# Custom local Windows Release build using the official GitHub compiler settings.
 # Requires pnpm 9.15.9, Rust 1.99.1, MSVC, CMake and Vulkan SDK 1.4.309.0.
 param(
     [string]$VulkanSdk = $env:VULKAN_SDK
