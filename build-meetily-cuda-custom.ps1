@@ -23,7 +23,7 @@ function Invoke-Checked {
 
 $originalEnvironment = @{}
 foreach ($name in @(
-    'CARGO_TARGET_DIR', 'CMAKE_PROJECT_INCLUDE', 'RUSTFLAGS',
+    'CARGO_TARGET_DIR', 'CMAKE_PROJECT_INCLUDE', 'RUSTFLAGS', 'RUSTUP_TOOLCHAIN',
     'CUDA_PATH', 'CUDAToolkit_ROOT', 'CudaToolkitDir', 'CudaToolkitCustomDir',
     'CMAKE_CUDA_ARCHITECTURES', 'CMAKE_CUDA_STANDARD', 'CMAKE_CXX_STANDARD',
     'NVCC_PREPEND_FLAGS', 'PATH', 'CMAKE_DISABLE_FIND_PACKAGE_OpenSSL'
@@ -33,6 +33,11 @@ foreach ($name in @(
 
 Push-Location $repo
 try {
+    # Match GitHub: Cargo 1.100 changed OUT_DIR layout, breaking native cache
+    # verification and dependencies that still expect the earlier layout.
+    $env:RUSTUP_TOOLCHAIN = '1.99.1'
+    Invoke-Checked -Command rustc -Arguments @('--version')
+
     if (-not (Test-Path -LiteralPath (Join-Path $cuda 'bin\nvcc.exe') -PathType Leaf)) {
         throw "CUDA Toolkit missing: $cuda. Set CUDA_PATH or pass -CudaPath <path>."
     }

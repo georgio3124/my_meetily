@@ -1,4 +1,4 @@
-# Usage : .\start-dev-cuda-meetily.ps1
+# Usage : .\start-meetily-dev-cuda-custom.ps1
 # Executer depuis un Developer PowerShell for VS avec les outils C++ installes.
 # Prerequis : Node.js, Rust, CMake et CUDA Toolkit.
 # L'architecture 75 correspond a la RTX 2060 ; adapter pour un autre GPU.
@@ -24,12 +24,16 @@ function Invoke-Checked {
 }
 
 $originalEnvironment = @{}
-foreach ($name in @('Path', 'CMAKE_CUDA_ARCHITECTURES', 'CMAKE_CUDA_STANDARD', 'CMAKE_CXX_STANDARD', 'CUDA_PATH', 'CUDAToolkit_ROOT', 'CudaToolkitDir', 'CudaToolkitCustomDir', 'NVCC_PREPEND_FLAGS')) {
+foreach ($name in @('Path', 'CMAKE_CUDA_ARCHITECTURES', 'CMAKE_CUDA_STANDARD', 'CMAKE_CXX_STANDARD', 'CUDA_PATH', 'CUDAToolkit_ROOT', 'CudaToolkitDir', 'CudaToolkitCustomDir', 'NVCC_PREPEND_FLAGS', 'RUSTUP_TOOLCHAIN', 'CMAKE_DISABLE_FIND_PACKAGE_OpenSSL')) {
     $originalEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 
 Push-Location $PSScriptRoot
 try {
+    # Garder la disposition OUT_DIR attendue par Tauri et ONNX Runtime.
+    $env:RUSTUP_TOOLCHAIN = '1.99.1'
+    Invoke-Checked -Command rustc -Arguments @('--version')
+
     # Retrouver CUDA meme dans un terminal ouvert avant son installation.
     $cudaPath = $null
     $cudaCandidates = @(
@@ -65,7 +69,7 @@ try {
     $env:CudaToolkitDir = $cudaPath.TrimEnd('\') + '\'
     $env:CudaToolkitCustomDir = $env:CudaToolkitDir
     # CCCL recent exige C++17 et le preprocesseur conforme MSVC, aussi pour Whisper.
-    $env:NVCC_PREPEND_FLAGS = "$($env:NVCC_PREPEND_FLAGS) -Xcompiler=/Zc:preprocessor"
+    $env:NVCC_PREPEND_FLAGS = "$($env:NVCC_PREPEND_FLAGS) --std=c++17 -Xcompiler=/Zc:preprocessor"
     $env:CMAKE_CUDA_STANDARD = '17'
     $env:CMAKE_CXX_STANDARD = '17'
     Write-Host "CUDA Toolkit : $cudaPath"
@@ -122,6 +126,8 @@ try {
     # de cub.cuh. Ajouter l'en-tete sans modifier les sources du cache Cargo.
     $previousNvccFlags = $env:NVCC_PREPEND_FLAGS
     try {
+        # Comme le workflow GitHub, le helper sans HTTPS n'utilise pas OpenSSL.
+        $env:CMAKE_DISABLE_FIND_PACKAGE_OpenSSL = 'TRUE'
         $ccclInclude = Join-Path $cudaPath 'include\cccl'
         if (Test-Path -LiteralPath (Join-Path $ccclInclude 'cuda\iterator')) {
             $env:NVCC_PREPEND_FLAGS = "$previousNvccFlags -I`"$ccclInclude`" --pre-include=cuda/iterator"
@@ -130,6 +136,11 @@ try {
     }
     finally {
         [Environment]::SetEnvironmentVariable('NVCC_PREPEND_FLAGS', $previousNvccFlags, 'Process')
+        [Environment]::SetEnvironmentVariable(
+            'CMAKE_DISABLE_FIND_PACKAGE_OpenSSL',
+            $originalEnvironment['CMAKE_DISABLE_FIND_PACKAGE_OpenSSL'],
+            'Process'
+        )
     }
 
     $rustInfo = & rustc -vV

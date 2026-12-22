@@ -23,7 +23,7 @@ function Invoke-Checked {
 
 $originalEnvironment = @{}
 foreach ($name in @(
-    'CARGO_TARGET_DIR', 'CMAKE_PROJECT_INCLUDE', 'RUSTFLAGS',
+    'CARGO_TARGET_DIR', 'CMAKE_PROJECT_INCLUDE', 'RUSTFLAGS', 'RUSTUP_TOOLCHAIN',
     'VULKAN_SDK', 'VK_SDK_PATH', 'Vulkan_LIBRARY', 'Vulkan_INCLUDE_DIR',
     'PATH', 'CMAKE_DISABLE_FIND_PACKAGE_OpenSSL'
 )) {
@@ -32,6 +32,11 @@ foreach ($name in @(
 
 Push-Location $repo
 try {
+    # Match GitHub: Cargo 1.100 changed OUT_DIR layout, breaking native cache
+    # verification and dependencies that still expect the earlier layout.
+    $env:RUSTUP_TOOLCHAIN = '1.99.1'
+    Invoke-Checked -Command rustc -Arguments @('--version')
+
     foreach ($file in @('Bin\glslc.exe', 'Lib\vulkan-1.lib', 'Include\vulkan\vulkan.h')) {
         if (-not (Test-Path -LiteralPath (Join-Path $sdk $file) -PathType Leaf)) {
             throw "Vulkan SDK incomplete or missing: $sdk. Set VULKAN_SDK or pass -VulkanSdk <path>."
