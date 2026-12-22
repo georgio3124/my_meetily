@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
+import { TranscriptionOfflineHelp } from '@/components/TranscriptionOfflineHelp';
 import {
   ModelStatus,
   ParakeetAPI,
@@ -631,6 +632,10 @@ function ModelCard({
             )}
           </div>
         </div>
+
+        {isError && downloadProgress === null && !isCancelling && (
+          <TranscriptionOfflineHelp provider="parakeet" modelName={model.name} modelPath={model.path} />
+        )}
 
         {/* Full-width Download Progress Bar - PROMINENT */}
         {(downloadProgress !== null || isCancelling) && (

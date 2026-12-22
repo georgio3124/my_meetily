@@ -490,9 +490,8 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
         refresh: true,
       });
       setSummaryModelDownloaded(selectedModelReady);
-      if (!selectedModelReady) {
-        requestSummaryModelDownload(modelToSave);
-      }
+      // Completing setup must not start downloads. Only the explicit download
+      // flow (or model settings) may request them, including on offline machines.
 
       // Onboarding always uses builtin-ai with selected model
       await invoke('complete_onboarding', {

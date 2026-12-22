@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getSummaryModelSizeLabel, getSummaryModelSizeMb } from '@/lib/onboarding-summary-model';
 import type { ParakeetDownloadProgressEvent } from '@/lib/parakeet';
+import { TranscriptionOfflineHelp } from '@/components/TranscriptionOfflineHelp';
 
 const PARAKEET_MODEL = 'parakeet-tdt-0.6b-v3-int8';
 
@@ -503,6 +504,9 @@ export function DownloadProgressStep() {
             <Mic className="w-5 h-5 text-gray-600" />,
             parakeetState,
             '~670 MB'
+          )}
+          {parakeetState.status === 'error' && (
+            <TranscriptionOfflineHelp provider="parakeet" modelName={PARAKEET_MODEL} />
           )}
 
           {renderDownloadCard(

@@ -3,6 +3,7 @@ import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { OnboardingContainer } from '../OnboardingContainer';
 import { useOnboarding } from '@/contexts/OnboardingContext';
+import { toast } from 'sonner';
 import {
   Tooltip,
   TooltipContent,
@@ -11,8 +12,9 @@ import {
 } from "@/components/ui/tooltip";
 
 export function SetupOverviewStep() {
-  const { goNext } = useOnboarding();
-  const [isMac, setIsMac] = useState(false);
+  const { goNext, goToStep, completeOnboarding } = useOnboarding();
+  const [isMac, setIsMac] = useState<boolean | null>(null);
+  const [isCompleting, setIsCompleting] = useState(false);
 
   useEffect(() => {
     const checkPlatform = async () => {
@@ -43,10 +45,32 @@ export function SetupOverviewStep() {
     goNext();
   };
 
+  const handleSkipDownloads = async () => {
+    if (isMac === null || isCompleting) return;
+    if (isMac) {
+      // Preserve the permissions step without mounting DownloadProgressStep,
+      // which starts downloads automatically.
+      goToStep(4);
+      return;
+    }
+
+    setIsCompleting(true);
+    try {
+      await completeOnboarding();
+      window.location.reload();
+    } catch (error) {
+      console.error('Failed to complete setup without downloads:', error);
+      toast.error('Failed to complete setup', {
+        description: 'Please try again.',
+      });
+      setIsCompleting(false);
+    }
+  };
+
   return (
     <OnboardingContainer
       title="Setup Overview"
-      description="Meetily requires that you download the Transcription & Summarization AI models for the software to work."
+      description="Download AI models now, or continue without downloading for offline setup. Transcription and local summaries require models to be installed before use."
       step={2}
       totalSteps={isMac ? 4 : 3}
     >
@@ -92,10 +116,22 @@ export function SetupOverviewStep() {
         <div className="w-full max-w-xs space-y-4">
           <Button
             onClick={handleContinue}
+            disabled={isCompleting}
             className="w-full h-11 bg-gray-900 hover:bg-gray-800 text-white"
           >
-            Let's Go
+            Download models
           </Button>
+          <Button
+            onClick={handleSkipDownloads}
+            disabled={isMac === null || isCompleting}
+            variant="outline"
+            className="w-full h-11"
+          >
+            {isCompleting ? 'Finishing setup...' : 'Continue without downloading'}
+          </Button>
+          <p className="text-xs text-center text-gray-600">
+            You can configure models later in Settings.
+          </p>
           <div className="text-center">
             <a
               href="https://github.com/Zackriya-Solutions/meeting-minutes"

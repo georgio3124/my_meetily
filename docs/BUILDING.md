@@ -20,6 +20,22 @@ Frozen installation keeps the lockfile and installed dependency set aligned. Whe
 
 ## Development Commands and Debugging
 
+### Offline first launch
+
+On **Setup Overview**, choose **Continue without downloading** to finish setup
+without downloading transcription or summary models. On macOS, the permissions
+step still appears. The completed setup is saved, so missing models do not force
+you through the download screen on the next launch.
+
+This opens the application; it does not make AI features work without models.
+Install and configure the required local models before using transcription or
+local summaries. Cloud summary providers require access to their service.
+The **Download models** option retains the online setup flow.
+
+This behavior requires a build containing these changes; an existing installer
+does not pick up local source edits. This option skips model downloads during
+setup, not all other network activity (such as update checks).
+
 ### First-run sidecar setup
 
 Installing frontend dependencies does not prepare `llama-helper`. The desktop dev/build commands expect this sidecar to be staged first. Repeat preparation if the staged binary is removed or the build target changes.

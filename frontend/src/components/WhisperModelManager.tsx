@@ -14,6 +14,7 @@ import {
   WhisperAPI
 } from '../lib/whisper';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { TranscriptionOfflineHelp } from '@/components/TranscriptionOfflineHelp';
 
 interface ModelManagerProps {
   selectedModel?: string;
@@ -751,6 +752,10 @@ function ModelCard({
             )}
           </div>
         </div>
+
+        {isError && downloadProgress === null && (
+          <TranscriptionOfflineHelp provider="whisper" modelName={model.name} modelPath={model.path} />
+        )}
 
         {/* Full-width Download Progress Bar - PROMINENT */}
         {downloadProgress !== null && (

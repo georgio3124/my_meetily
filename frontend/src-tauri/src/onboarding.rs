@@ -209,8 +209,8 @@ pub async fn complete_onboarding<R: Runtime>(
 
     status.completed = true;
     status.current_step = 4; // Max step (4 on macOS with permissions, 3 on other platforms)
-    status.model_status.parakeet = "downloaded".to_string();
-    status.model_status.summary = "downloaded".to_string();
+    // Preserve the last known download status: completing setup does not mean
+    // models were installed (users may finish setup offline).
     status.model_status.selected_summary_model = Some(model.clone());
 
     save_onboarding_status(&app, &status)
