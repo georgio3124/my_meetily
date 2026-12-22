@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
@@ -77,6 +78,30 @@ pub struct ImportProgress {
     pub stage: String, // "copying", "decoding", "vad", "transcribing", "saving"
     pub progress_percentage: u32,
     pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcription: Option<TranscriptionProgress>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TranscriptionProgress {
+    pub completed_segments: usize,
+    pub total_segments: usize,
+    pub remaining_seconds: Option<f64>,
+}
+
+// Weight progress by audio samples, not segment count: segments vary in length.
+fn transcription_metrics(
+    completed_samples: usize,
+    total_samples: usize,
+    elapsed_seconds: f64,
+) -> (u32, Option<f64>) {
+    if total_samples == 0 || completed_samples == 0 {
+        return (30, None);
+    }
+    let completed = completed_samples.min(total_samples);
+    let fraction = completed as f64 / total_samples as f64;
+    let remaining = elapsed_seconds * (total_samples - completed) as f64 / completed as f64;
+    (30 + (fraction * 50.0) as u32, Some(remaining))
 }
 
 /// Result of import
@@ -543,6 +568,9 @@ async fn run_import<R: Runtime>(
     }
 
     let processable_count = processable_segments.len();
+    let mut total_samples: usize = processable_segments.iter().map(|s| s.samples.len()).sum();
+    let mut completed_samples = 0;
+    let mut inference_seconds = 0.0;
     info!("Processing {} segments (after splitting)", processable_count);
 
     // Process each speech segment
@@ -555,12 +583,14 @@ async fn run_import<R: Runtime>(
             return Err(anyhow!("Import cancelled"));
         }
 
-        let progress = 30 + ((i as f32 / processable_count.max(1) as f32) * 50.0) as u32;
         let segment_duration_sec = (segment.end_timestamp_ms - segment.start_timestamp_ms) / 1000.0;
-        emit_progress(
+        emit_transcription_progress(
             &app,
-            "transcribing",
-            progress,
+            i,
+            processable_count,
+            completed_samples,
+            total_samples,
+            inference_seconds,
             &format!(
                 "Transcribing segment {} of {} ({:.1}s)...",
                 i + 1,
@@ -576,10 +606,23 @@ async fn run_import<R: Runtime>(
                 i,
                 segment.samples.len()
             );
+            // Skipped audio does not provide a useful inference speed measurement.
+            // Remove it from the remaining workload instead.
+            total_samples -= segment.samples.len();
+            emit_transcription_progress(
+                &app,
+                i + 1,
+                processable_count,
+                completed_samples,
+                total_samples,
+                inference_seconds,
+                "Short segment skipped",
+            );
             continue;
         }
 
         // Transcribe
+        let segment_started = Instant::now();
         let (text, conf) = if use_parakeet {
             let engine = parakeet_engine.as_ref().unwrap();
             let text = engine
@@ -595,6 +638,17 @@ async fn run_import<R: Runtime>(
                 .map_err(|e| anyhow!("Whisper transcription failed on segment {}: {}", i, e))?;
             (text, conf)
         };
+        inference_seconds += segment_started.elapsed().as_secs_f64();
+        completed_samples += segment.samples.len();
+        emit_transcription_progress(
+            &app,
+            i + 1,
+            processable_count,
+            completed_samples,
+            total_samples,
+            inference_seconds,
+            &format!("Transcribed {} of {} segments", i + 1, processable_count),
+        );
 
         let trimmed = text.trim();
         if !trimmed.is_empty() {
@@ -682,6 +736,34 @@ fn emit_progress<R: Runtime>(app: &AppHandle<R>, stage: &str, progress: u32, mes
             stage: stage.to_string(),
             progress_percentage: progress,
             message: message.to_string(),
+            transcription: None,
+        },
+    );
+}
+
+fn emit_transcription_progress<R: Runtime>(
+    app: &AppHandle<R>,
+    completed_segments: usize,
+    total_segments: usize,
+    completed_samples: usize,
+    total_samples: usize,
+    inference_seconds: f64,
+    message: &str,
+) {
+    let (progress_percentage, remaining_seconds) =
+        transcription_metrics(completed_samples, total_samples, inference_seconds);
+    let _ = app.emit(
+        "import-progress",
+        ImportProgress {
+            stage: "transcribing".to_string(),
+            progress_percentage,
+            message: message.to_string(),
+            transcription: Some(TranscriptionProgress {
+                completed_segments,
+                total_segments,
+                // No estimate before at least one actual inference has finished.
+                remaining_seconds: remaining_seconds.filter(|_| inference_seconds > 0.0),
+            }),
         },
     );
 }
@@ -1008,6 +1090,15 @@ pub async fn is_import_in_progress_command() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_transcription_metrics() {
+        assert_eq!(transcription_metrics(0, 100, 0.0), (30, None));
+        assert_eq!(transcription_metrics(0, 0, 0.0), (30, None));
+        assert_eq!(transcription_metrics(25, 100, 10.0), (42, Some(30.0)));
+        assert_eq!(transcription_metrics(100, 100, 40.0), (80, Some(0.0)));
+        assert_eq!(transcription_metrics(110, 100, 40.0), (80, Some(0.0)));
+    }
 
     #[test]
     fn test_audio_extensions() {

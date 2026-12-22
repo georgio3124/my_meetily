@@ -17,6 +17,11 @@ export interface ImportProgress {
   stage: string;
   progress_percentage: number;
   message: string;
+  transcription?: {
+    completed_segments: number;
+    total_segments: number;
+    remaining_seconds: number | null;
+  };
 }
 
 export interface ImportResult {
